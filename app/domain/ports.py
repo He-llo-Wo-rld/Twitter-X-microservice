@@ -1,13 +1,20 @@
 ﻿from abc import ABC, abstractmethod
 
-from app.domain.models import Account, Page, PaginatedResult, Tweet, TweetSearchFilters
+from app.domain.models import (
+    Account,
+    BulkResult,
+    Page,
+    PaginatedResult,
+    Tweet,
+    TweetSearchFilters,
+)
 
 
 class SocialDataProvider(ABC):
     @abstractmethod
     async def get_accounts_by_usernames(
         self, usernames: list[str]
-    ) -> list[Account]: ...
+    ) -> BulkResult[Account]: ...
 
     @abstractmethod
     async def search_accounts(

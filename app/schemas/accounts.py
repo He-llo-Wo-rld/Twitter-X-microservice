@@ -1,12 +1,13 @@
 from pydantic import BaseModel
 
-from app.domain.models import Account
+from app.domain.models import Account, ErrorDTO
 from app.schemas.common import ResponseMeta
 
 
 class AccountListResponse(BaseModel):
     accounts: list[Account]
     total: int
+    errors: list[ErrorDTO] = []
     meta: ResponseMeta
 
 

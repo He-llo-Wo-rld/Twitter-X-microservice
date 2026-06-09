@@ -1,5 +1,6 @@
 import httpx
 import structlog
+from aiolimiter import AsyncLimiter
 from tenacity import (
     RetryCallState,
     retry,
@@ -37,6 +38,9 @@ class HttpClient:
             headers={"X-API-Key": api_key},
             timeout=settings.http_timeout,
         )
+        self._limiter = AsyncLimiter(
+            settings.rate_limit_max_rate, settings.rate_limit_time_period
+        )
 
     @retry(
         retry=retry_if_exception_type(_RETRYABLE),
@@ -45,8 +49,9 @@ class HttpClient:
         reraise=True,
     )
     async def get(self, path: str, params: dict | None = None) -> dict:
-        logger.debug("http.request", path=path, params=params)
-        response = await self._client.get(path, params=params)
+        async with self._limiter:
+            logger.debug("http.request", path=path, params=params)
+            response = await self._client.get(path, params=params)
         logger.debug("http.response", path=path, status_code=response.status_code)
         self._raise_for_status(response, path)
         return response.json()  # type: ignore[no-any-return]

@@ -4,7 +4,16 @@ from typing import TypeVar
 
 import structlog
 
-from app.domain.models import Account, Page, PaginatedResult, Tweet, TweetSearchFilters
+from app.core.exceptions import ProviderError
+from app.domain.models import (
+    Account,
+    BulkResult,
+    ErrorDTO,
+    Page,
+    PaginatedResult,
+    Tweet,
+    TweetSearchFilters,
+)
 from app.domain.ports import SocialDataProvider
 from app.providers.twitterapi_io import mappers
 from app.providers.twitterapi_io.client import TwitterApiIoClient
@@ -64,22 +73,45 @@ class TwitterApiIoProvider(SocialDataProvider):
             parts.append("-filter:replies")
         return " ".join(part for part in parts if part)
 
-    async def get_accounts_by_usernames(self, usernames: list[str]) -> list[Account]:
+    async def get_accounts_by_usernames(
+        self, usernames: list[str]
+    ) -> BulkResult[Account]:
         results = await asyncio.gather(
             *[self._client.get_user_info(u) for u in usernames],
             return_exceptions=True,
         )
         accounts: list[Account] = []
+        errors: list[ErrorDTO] = []
         for username, result in zip(usernames, results):
             if isinstance(result, Exception):
                 logger.warning(
                     "fetch_user_failed", username=username, error=str(result)
                 )
+                errors.append(
+                    ErrorDTO(
+                        source=username,
+                        error=str(result),
+                        status_code=getattr(result, "status_code", 500),
+                    )
+                )
                 continue
             user_data: dict = result.get("data") or {}
             if user_data.get("id"):
                 accounts.append(mappers.map_account(user_data))
-        return accounts
+            else:
+                errors.append(
+                    ErrorDTO(
+                        source=username,
+                        error="Account not found",
+                        status_code=404,
+                    )
+                )
+        if usernames and not accounts:
+            raise ProviderError(
+                "Failed to fetch any account",
+                status_code=max(error.status_code for error in errors),
+            )
+        return BulkResult(items=accounts, errors=errors)
 
     async def search_accounts(
         self,
