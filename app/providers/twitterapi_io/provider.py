@@ -4,7 +4,7 @@ from typing import TypeVar
 
 import structlog
 
-from app.domain.models import Account, Page, PaginatedResult, Tweet
+from app.domain.models import Account, Page, PaginatedResult, Tweet, TweetSearchFilters
 from app.domain.ports import SocialDataProvider
 from app.providers.twitterapi_io import mappers
 from app.providers.twitterapi_io.client import TwitterApiIoClient
@@ -24,7 +24,6 @@ class TwitterApiIoProvider(SocialDataProvider):
         items_key: str,
         mapper: Callable[[dict], T],
         page: Page,
-        limit: int | None = None,
     ) -> PaginatedResult[T]:
         raw: list[dict] = []
         has_next = False
@@ -36,9 +35,9 @@ class TwitterApiIoProvider(SocialDataProvider):
             cursor = data.get("next_cursor") or ""
             upstream_has_next = bool(data.get("has_next_page")) and bool(cursor)
 
-            if limit is not None and len(raw) >= limit:
-                overflow = len(raw) > limit
-                raw = raw[:limit]
+            if page.limit is not None and len(raw) >= page.limit:
+                overflow = len(raw) > page.limit
+                raw = raw[: page.limit]
                 has_next = upstream_has_next or overflow
                 break
 
@@ -54,16 +53,14 @@ class TwitterApiIoProvider(SocialDataProvider):
     @staticmethod
     def _build_search_query(
         query: str,
-        since_date: str | None,
-        until_date: str | None,
-        include_replies: bool,
+        filters: TweetSearchFilters,
     ) -> str:
         parts = [query.strip()]
-        if since_date:
-            parts.append(f"since:{since_date}")
-        if until_date:
-            parts.append(f"until:{until_date}")
-        if not include_replies:
+        if filters.since_date:
+            parts.append(f"since:{filters.since_date}")
+        if filters.until_date:
+            parts.append(f"until:{filters.until_date}")
+        if not filters.include_replies:
             parts.append("-filter:replies")
         return " ".join(part for part in parts if part)
 
@@ -88,14 +85,12 @@ class TwitterApiIoProvider(SocialDataProvider):
         self,
         query: str,
         page: Page = Page(),
-        limit: int | None = None,
     ) -> PaginatedResult[Account]:
         return await self._paginate(
             lambda cur: self._client.search_users(query, cursor=cur),
             "users",
             mappers.map_account,
             page,
-            limit=limit,
         )
 
     async def get_account_posts(
@@ -103,7 +98,6 @@ class TwitterApiIoProvider(SocialDataProvider):
         username: str,
         include_replies: bool = True,
         page: Page = Page(),
-        limit: int | None = None,
     ) -> PaginatedResult[Tweet]:
         return await self._paginate(
             lambda cur: self._client.get_user_last_tweets(
@@ -112,7 +106,6 @@ class TwitterApiIoProvider(SocialDataProvider):
             "tweets",
             mappers.map_tweet,
             page,
-            limit=limit,
         )
 
     async def get_tweets_by_ids(self, tweet_ids: list[str]) -> list[Tweet]:
@@ -124,17 +117,9 @@ class TwitterApiIoProvider(SocialDataProvider):
         query: str,
         query_type: str = "Latest",
         page: Page = Page(),
-        limit: int | None = None,
-        since_date: str | None = None,
-        until_date: str | None = None,
-        include_replies: bool = True,
+        filters: TweetSearchFilters = TweetSearchFilters(),
     ) -> PaginatedResult[Tweet]:
-        search_query = self._build_search_query(
-            query,
-            since_date=since_date,
-            until_date=until_date,
-            include_replies=include_replies,
-        )
+        search_query = self._build_search_query(query, filters=filters)
         return await self._paginate(
             lambda cur: self._client.advanced_search(
                 search_query, query_type=query_type, cursor=cur
@@ -142,21 +127,18 @@ class TwitterApiIoProvider(SocialDataProvider):
             "tweets",
             mappers.map_tweet,
             page,
-            limit=limit,
         )
 
     async def get_tweet_replies(
         self,
         tweet_id: str,
         page: Page = Page(),
-        limit: int | None = None,
     ) -> PaginatedResult[Tweet]:
         return await self._paginate(
             lambda cur: self._client.get_tweet_replies(tweet_id, cursor=cur),
             "tweets",
             mappers.map_tweet,
             page,
-            limit=limit,
         )
 
     async def aclose(self) -> None:

@@ -1,4 +1,4 @@
-from app.domain.models import Page, PaginatedResult, Tweet
+from app.domain.models import Page, PaginatedResult, Tweet, TweetSearchFilters
 from app.domain.ports import SocialDataProvider
 
 
@@ -15,29 +15,18 @@ class TweetService:
         query: str,
         query_type: str = "Latest",
         page: Page = Page(),
-        limit: int | None = None,
-        since_date: str | None = None,
-        until_date: str | None = None,
-        include_replies: bool = True,
+        filters: TweetSearchFilters = TweetSearchFilters(),
     ) -> PaginatedResult[Tweet]:
         return await self._provider.search_tweets(
             query,
             query_type=query_type,
             page=page,
-            limit=limit,
-            since_date=since_date,
-            until_date=until_date,
-            include_replies=include_replies,
+            filters=filters,
         )
 
     async def get_replies(
         self,
         tweet_id: str,
         page: Page = Page(),
-        limit: int | None = None,
     ) -> PaginatedResult[Tweet]:
-        if limit is None:
-            return await self._provider.get_tweet_replies(tweet_id, page=page)
-        return await self._provider.get_tweet_replies(
-            tweet_id, page=page, limit=limit
-        )
+        return await self._provider.get_tweet_replies(tweet_id, page=page)

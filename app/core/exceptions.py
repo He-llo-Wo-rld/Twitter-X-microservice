@@ -3,7 +3,16 @@ from fastapi.responses import JSONResponse
 
 
 class AppError(Exception):
-    pass
+    error_code = "app_error"
+    status_code = 500
+
+    def to_payload(self) -> dict:
+        return {"error": self.error_code, "detail": str(self)}
+
+
+class InputValidationError(AppError):
+    error_code = "validation_error"
+    status_code = 422
 
 
 class ProviderError(AppError):
@@ -45,7 +54,7 @@ class UpstreamError(ProviderError):
 
 class AppExceptionHandler:
     def register(self, app: FastAPI) -> None:
-        app.add_exception_handler(ProviderError, self.handle)
+        app.add_exception_handler(AppError, self.handle)
 
-    async def handle(self, request: Request, exc: ProviderError) -> JSONResponse:
+    async def handle(self, request: Request, exc: AppError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content=exc.to_payload())

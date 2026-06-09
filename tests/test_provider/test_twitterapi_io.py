@@ -2,7 +2,7 @@ import httpx
 import pytest
 import respx
 
-from app.domain.models import Page
+from app.domain.models import Page, TweetSearchFilters
 from app.providers.twitterapi_io.provider import TwitterApiIoProvider
 
 BASE = "https://api.twitterapi.io"
@@ -117,7 +117,7 @@ async def test_search_accounts_applies_limit(provider):
             },
         )
     )
-    result = await provider.search_accounts("test", Page(max_pages=3), limit=1)
+    result = await provider.search_accounts("test", Page(max_pages=3, limit=1))
     assert len(result.items) == 1
     assert result.items[0].username == "u1"
     assert result.has_next_page is True
@@ -193,9 +193,11 @@ async def test_search_tweets_builds_query_filters(provider):
     )
     result = await provider.search_tweets(
         "AI",
-        since_date="2025-01-01",
-        until_date="2025-01-10",
-        include_replies=False,
+        filters=TweetSearchFilters(
+            since_date="2025-01-01",
+            until_date="2025-01-10",
+            include_replies=False,
+        ),
     )
     assert len(result.items) == 1
     assert route.calls

@@ -10,6 +10,14 @@ T = TypeVar("T")
 class Page:
     cursor: str = ""
     max_pages: int = 1
+    limit: int | None = None
+
+
+@dataclass(frozen=True)
+class TweetSearchFilters:
+    since_date: str | None = None
+    until_date: str | None = None
+    include_replies: bool = True
 
 
 class Account(BaseModel):

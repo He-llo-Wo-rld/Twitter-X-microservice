@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi.testclient import TestClient
 
-from app.domain.models import Account, Page, PaginatedResult, Tweet
+from app.domain.models import Account, Page, PaginatedResult, Tweet, TweetSearchFilters
 
 # helpers
 
@@ -43,6 +43,18 @@ def test_get_predefined_accounts(client):
     data = r.json()
     assert data["total"] == 1
     assert data["accounts"][0]["username"] == "elonmusk"
+    assert "duration_ms" in data["meta"]
+
+
+def test_get_accounts_by_usernames(client):
+    c, mock = client
+    mock.get_accounts_by_usernames.return_value = [_account(username="elonmusk")]
+    r = c.get("/accounts?usernames=elonmusk")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["total"] == 1
+    assert data["accounts"][0]["username"] == "elonmusk"
+    assert "duration_ms" in data["meta"]
 
 
 # ── /accounts/search ──────────────────────────────────────────────────────────
@@ -54,6 +66,7 @@ def test_search_accounts(client):
     r = c.get("/accounts/search?query=test")
     assert r.status_code == 200
     assert r.json()["total"] == 1
+    assert "duration_ms" in r.json()["meta"]
 
 
 def test_search_accounts_requires_query(client):
@@ -70,7 +83,7 @@ def test_search_accounts_passes_cursor(client):
     r = c.get("/accounts/search?query=x&cursor=prev_cursor&max_pages=2")
     assert r.status_code == 200
     mock.search_accounts.assert_called_once_with(
-        "x", page=Page(cursor="prev_cursor", max_pages=2)
+        "x", page=Page(cursor="prev_cursor", max_pages=2, limit=None)
     )
     assert r.json()["next_cursor"] == "abc"
 
@@ -89,6 +102,7 @@ def test_get_account_posts(client):
     assert data["total"] == 1
     assert data["has_next_page"] is True
     assert data["next_cursor"] == "next"
+    assert "duration_ms" in data["meta"]
 
 
 # ── /tweets/by-ids ────────────────────────────────────────────────────────────
@@ -101,6 +115,7 @@ def test_get_tweets_by_ids(client):
     assert r.status_code == 200
     data = r.json()
     assert data["total"] == 2
+    assert "duration_ms" in data["meta"]
 
 
 def test_get_tweets_by_ids_requires_ids(client):
@@ -131,6 +146,7 @@ def test_search_tweets(client):
     r = c.get("/tweets/search?query=AI")
     assert r.status_code == 200
     assert r.json()["total"] == 1
+    assert "duration_ms" in r.json()["meta"]
 
 
 def test_search_tweets_with_filters(client):
@@ -144,11 +160,12 @@ def test_search_tweets_with_filters(client):
     mock.search_tweets.assert_called_once_with(
         "AI",
         query_type="Latest",
-        page=Page(cursor="", max_pages=1),
-        limit=5,
-        since_date="2025-01-01",
-        until_date="2025-01-10",
-        include_replies=False,
+        page=Page(cursor="", max_pages=1, limit=5),
+        filters=TweetSearchFilters(
+            since_date="2025-01-01",
+            until_date="2025-01-10",
+            include_replies=False,
+        ),
     )
 
 
@@ -185,6 +202,7 @@ def test_get_tweet_replies(client):
     r = c.get("/tweets/123/replies")
     assert r.status_code == 200
     assert r.json()["total"] == 2
+    assert "duration_ms" in r.json()["meta"]
 
 
 def test_search_accounts_limit(client):
@@ -193,7 +211,7 @@ def test_search_accounts_limit(client):
     r = c.get("/accounts/search?query=test&limit=5")
     assert r.status_code == 200
     mock.search_accounts.assert_called_once_with(
-        "test", page=Page(cursor="", max_pages=1), limit=5
+        "test", page=Page(cursor="", max_pages=1, limit=5)
     )
 
 
@@ -205,6 +223,5 @@ def test_account_posts_limit(client):
     mock.get_account_posts.assert_called_once_with(
         "elonmusk",
         include_replies=True,
-        page=Page(cursor="", max_pages=1),
-        limit=5,
+        page=Page(cursor="", max_pages=1, limit=5),
     )

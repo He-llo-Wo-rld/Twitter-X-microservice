@@ -1,6 +1,6 @@
 ﻿from abc import ABC, abstractmethod
 
-from app.domain.models import Account, Page, PaginatedResult, Tweet
+from app.domain.models import Account, Page, PaginatedResult, Tweet, TweetSearchFilters
 
 
 class SocialDataProvider(ABC):
@@ -14,7 +14,6 @@ class SocialDataProvider(ABC):
         self,
         query: str,
         page: Page = Page(),
-        limit: int | None = None,
     ) -> PaginatedResult[Account]: ...
 
     @abstractmethod
@@ -23,7 +22,6 @@ class SocialDataProvider(ABC):
         username: str,
         include_replies: bool = True,
         page: Page = Page(),
-        limit: int | None = None,
     ) -> PaginatedResult[Tweet]: ...
 
     @abstractmethod
@@ -35,13 +33,10 @@ class SocialDataProvider(ABC):
         query: str,
         query_type: str = "Latest",
         page: Page = Page(),
-        limit: int | None = None,
-        since_date: str | None = None,
-        until_date: str | None = None,
-        include_replies: bool = True,
+        filters: TweetSearchFilters = TweetSearchFilters(),
     ) -> PaginatedResult[Tweet]: ...
 
     @abstractmethod
     async def get_tweet_replies(
-        self, tweet_id: str, page: Page = Page(), limit: int | None = None
+        self, tweet_id: str, page: Page = Page()
     ) -> PaginatedResult[Tweet]: ...
