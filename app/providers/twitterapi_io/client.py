@@ -21,7 +21,7 @@ class TwitterApiIoClient:
     ) -> dict:
         params: dict = {
             "userName": username,
-            "includeReplies": "true" if include_replies else "false",
+            "includeReplies": str(include_replies).lower(),
         }
         if cursor:
             params["cursor"] = cursor

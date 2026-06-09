@@ -4,7 +4,7 @@ from typing import TypeVar
 
 import structlog
 
-from app.domain.models import Account, Page, PaginatedResult, Tweet
+from app.domain.models import Account, Page, PaginatedResult, Tweet, TweetSearchFilters
 from app.domain.ports import SocialDataProvider
 from app.providers.twitterapi_io import mappers
 from app.providers.twitterapi_io.client import TwitterApiIoClient
@@ -30,9 +30,18 @@ class TwitterApiIoProvider(SocialDataProvider):
         cursor = page.cursor
         for _ in range(page.max_pages):
             data = await fetch(cursor)
-            raw.extend(data.get(items_key) or [])
+            items = data.get(items_key) or []
+            raw.extend(items)
             cursor = data.get("next_cursor") or ""
-            has_next = bool(data.get("has_next_page")) and bool(cursor)
+            upstream_has_next = bool(data.get("has_next_page")) and bool(cursor)
+
+            if page.limit is not None and len(raw) >= page.limit:
+                overflow = len(raw) > page.limit
+                raw = raw[: page.limit]
+                has_next = upstream_has_next or overflow
+                break
+
+            has_next = upstream_has_next
             if not has_next:
                 break
         return PaginatedResult(
@@ -40,6 +49,20 @@ class TwitterApiIoProvider(SocialDataProvider):
             has_next_page=has_next,
             next_cursor=cursor if has_next else "",
         )
+
+    @staticmethod
+    def _build_search_query(
+        query: str,
+        filters: TweetSearchFilters,
+    ) -> str:
+        parts = [query.strip()]
+        if filters.since_date:
+            parts.append(f"since:{filters.since_date}")
+        if filters.until_date:
+            parts.append(f"until:{filters.until_date}")
+        if not filters.include_replies:
+            parts.append("-filter:replies")
+        return " ".join(part for part in parts if part)
 
     async def get_accounts_by_usernames(self, usernames: list[str]) -> list[Account]:
         results = await asyncio.gather(
@@ -59,7 +82,9 @@ class TwitterApiIoProvider(SocialDataProvider):
         return accounts
 
     async def search_accounts(
-        self, query: str, page: Page = Page()
+        self,
+        query: str,
+        page: Page = Page(),
     ) -> PaginatedResult[Account]:
         return await self._paginate(
             lambda cur: self._client.search_users(query, cursor=cur),
@@ -92,10 +117,12 @@ class TwitterApiIoProvider(SocialDataProvider):
         query: str,
         query_type: str = "Latest",
         page: Page = Page(),
+        filters: TweetSearchFilters = TweetSearchFilters(),
     ) -> PaginatedResult[Tweet]:
+        search_query = self._build_search_query(query, filters=filters)
         return await self._paginate(
             lambda cur: self._client.advanced_search(
-                query, query_type=query_type, cursor=cur
+                search_query, query_type=query_type, cursor=cur
             ),
             "tweets",
             mappers.map_tweet,
@@ -103,7 +130,9 @@ class TwitterApiIoProvider(SocialDataProvider):
         )
 
     async def get_tweet_replies(
-        self, tweet_id: str, page: Page = Page()
+        self,
+        tweet_id: str,
+        page: Page = Page(),
     ) -> PaginatedResult[Tweet]:
         return await self._paginate(
             lambda cur: self._client.get_tweet_replies(tweet_id, cursor=cur),

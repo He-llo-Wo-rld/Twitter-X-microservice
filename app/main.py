@@ -20,7 +20,9 @@ async def lifespan(app: FastAPI):
     provider = create_provider(settings.provider, settings.twitter_api_key)
     app.state.provider = provider
     yield
-    await provider.aclose()
+    close = getattr(provider, "aclose", None)
+    if callable(close):
+        await close()
     logger.info("shutdown")
 
 
