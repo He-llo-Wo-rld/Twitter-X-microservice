@@ -3,7 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.api.deps import get_tweet_service
-from app.api.params import Pagination, SearchQuery, TweetId
+from app.api.params import Limit, Pagination, SearchQuery, SinceDate, TweetId, UntilDate
 from app.schemas.tweets import PaginatedTweetsResponse, TweetListResponse
 from app.services.tweets import TweetService
 
@@ -28,10 +28,27 @@ async def get_tweets_by_ids(
 async def search_tweets(
     query: SearchQuery,
     page: Pagination,
+    limit: Limit = None,
+    since_date: SinceDate = None,
+    until_date: UntilDate = None,
+    include_replies: bool = Query(default=True),
     query_type: Annotated[Literal["Latest", "Top"], Query()] = "Latest",
     service: TweetService = Depends(get_tweet_service),
 ) -> PaginatedTweetsResponse:
-    result = await service.search(query, query_type=query_type, page=page)
+    if since_date and until_date and since_date > until_date:
+        raise HTTPException(
+            status_code=422,
+            detail="since_date must be less than or equal to until_date",
+        )
+    result = await service.search(
+        query,
+        query_type=query_type,
+        page=page,
+        limit=limit,
+        since_date=since_date.isoformat() if since_date else None,
+        until_date=until_date.isoformat() if until_date else None,
+        include_replies=include_replies,
+    )
     return PaginatedTweetsResponse(
         tweets=result.items,
         has_next_page=result.has_next_page,
@@ -44,9 +61,10 @@ async def search_tweets(
 async def get_tweet_replies(
     tweet_id: TweetId,
     page: Pagination,
+    limit: Limit = None,
     service: TweetService = Depends(get_tweet_service),
 ) -> PaginatedTweetsResponse:
-    result = await service.get_replies(tweet_id, page=page)
+    result = await service.get_replies(tweet_id, page=page, limit=limit)
     return PaginatedTweetsResponse(
         tweets=result.items,
         has_next_page=result.has_next_page,

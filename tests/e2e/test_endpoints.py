@@ -133,6 +133,31 @@ def test_search_tweets(client):
     assert r.json()["total"] == 1
 
 
+def test_search_tweets_with_filters(client):
+    c, mock = client
+    mock.search_tweets.return_value = _paginated([_tweet()])
+    r = c.get(
+        "/tweets/search?query=AI&since_date=2025-01-01&until_date=2025-01-10"
+        "&include_replies=false&limit=5"
+    )
+    assert r.status_code == 200
+    mock.search_tweets.assert_called_once_with(
+        "AI",
+        query_type="Latest",
+        page=Page(cursor="", max_pages=1),
+        limit=5,
+        since_date="2025-01-01",
+        until_date="2025-01-10",
+        include_replies=False,
+    )
+
+
+def test_search_tweets_invalid_date_range(client):
+    c, _ = client
+    r = c.get("/tweets/search?query=AI&since_date=2025-01-10&until_date=2025-01-01")
+    assert r.status_code == 422
+
+
 def test_search_tweets_invalid_query_type(client):
     c, _ = client
     r = c.get("/tweets/search?query=AI&query_type=Invalid")
@@ -160,3 +185,26 @@ def test_get_tweet_replies(client):
     r = c.get("/tweets/123/replies")
     assert r.status_code == 200
     assert r.json()["total"] == 2
+
+
+def test_search_accounts_limit(client):
+    c, mock = client
+    mock.search_accounts.return_value = _paginated([_account()])
+    r = c.get("/accounts/search?query=test&limit=5")
+    assert r.status_code == 200
+    mock.search_accounts.assert_called_once_with(
+        "test", page=Page(cursor="", max_pages=1), limit=5
+    )
+
+
+def test_account_posts_limit(client):
+    c, mock = client
+    mock.get_account_posts.return_value = _paginated([_tweet()])
+    r = c.get("/accounts/elonmusk/posts?limit=5")
+    assert r.status_code == 200
+    mock.get_account_posts.assert_called_once_with(
+        "elonmusk",
+        include_replies=True,
+        page=Page(cursor="", max_pages=1),
+        limit=5,
+    )

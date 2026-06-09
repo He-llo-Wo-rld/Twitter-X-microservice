@@ -14,13 +14,29 @@ class AccountService:
         )
 
     async def search_accounts(
-        self, query: str, page: Page = Page()
+        self,
+        query: str,
+        page: Page = Page(),
+        limit: int | None = None,
     ) -> PaginatedResult[Account]:
-        return await self._provider.search_accounts(query, page=page)
+        if limit is None:
+            return await self._provider.search_accounts(query, page=page)
+        return await self._provider.search_accounts(query, page=page, limit=limit)
 
     async def get_account_posts(
-        self, username: str, include_replies: bool = True, page: Page = Page()
+        self,
+        username: str,
+        include_replies: bool = True,
+        page: Page = Page(),
+        limit: int | None = None,
     ) -> PaginatedResult[Tweet]:
+        if limit is None:
+            return await self._provider.get_account_posts(
+                username, include_replies=include_replies, page=page
+            )
         return await self._provider.get_account_posts(
-            username, include_replies=include_replies, page=page
+            username,
+            include_replies=include_replies,
+            page=page,
+            limit=limit,
         )

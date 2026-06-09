@@ -11,13 +11,33 @@ class TweetService:
         return await self._provider.get_tweets_by_ids(tweet_ids)
 
     async def search(
-        self, query: str, query_type: str = "Latest", page: Page = Page()
+        self,
+        query: str,
+        query_type: str = "Latest",
+        page: Page = Page(),
+        limit: int | None = None,
+        since_date: str | None = None,
+        until_date: str | None = None,
+        include_replies: bool = True,
     ) -> PaginatedResult[Tweet]:
         return await self._provider.search_tweets(
-            query, query_type=query_type, page=page
+            query,
+            query_type=query_type,
+            page=page,
+            limit=limit,
+            since_date=since_date,
+            until_date=until_date,
+            include_replies=include_replies,
         )
 
     async def get_replies(
-        self, tweet_id: str, page: Page = Page()
+        self,
+        tweet_id: str,
+        page: Page = Page(),
+        limit: int | None = None,
     ) -> PaginatedResult[Tweet]:
-        return await self._provider.get_tweet_replies(tweet_id, page=page)
+        if limit is None:
+            return await self._provider.get_tweet_replies(tweet_id, page=page)
+        return await self._provider.get_tweet_replies(
+            tweet_id, page=page, limit=limit
+        )

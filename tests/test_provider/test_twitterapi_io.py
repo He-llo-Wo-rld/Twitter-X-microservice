@@ -102,6 +102,28 @@ async def test_multi_page_collects_all_items(provider):
     assert page == 2
 
 
+@respx.mock
+async def test_search_accounts_applies_limit(provider):
+    respx.get(f"{BASE}/twitter/user/search").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "users": [
+                    {"id": "1", "userName": "u1", "name": "U1"},
+                    {"id": "2", "userName": "u2", "name": "U2"},
+                ],
+                "has_next_page": True,
+                "next_cursor": "cur2",
+            },
+        )
+    )
+    result = await provider.search_accounts("test", Page(max_pages=3), limit=1)
+    assert len(result.items) == 1
+    assert result.items[0].username == "u1"
+    assert result.has_next_page is True
+    assert result.next_cursor == "cur2"
+
+
 # ── retry on 429 ──────────────────────────────────────────────────────────────
 
 
@@ -153,6 +175,32 @@ async def test_get_tweet_replies(provider):
     result = await provider.get_tweet_replies("123")
     assert len(result.items) == 1
     assert result.items[0].id == "r1"
+
+
+@respx.mock
+async def test_search_tweets_builds_query_filters(provider):
+    route = respx.get(f"{BASE}/twitter/tweet/advanced_search").mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "tweets": [
+                    {"id": "1", "text": "hello", "author": {"id": "a", "userName": "u"}}
+                ],
+                "has_next_page": False,
+                "next_cursor": "",
+            },
+        )
+    )
+    result = await provider.search_tweets(
+        "AI",
+        since_date="2025-01-01",
+        until_date="2025-01-10",
+        include_replies=False,
+    )
+    assert len(result.items) == 1
+    assert route.calls
+    params = route.calls[0].request.url.params
+    assert params["query"] == "AI since:2025-01-01 until:2025-01-10 -filter:replies"
 
 
 # ── get_account_posts unwraps nested data.tweets ──────────────────────────────

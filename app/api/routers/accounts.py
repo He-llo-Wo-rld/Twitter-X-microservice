@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Query
 
 from app.api.deps import get_account_service
-from app.api.params import Pagination, SearchQuery, Username
+from app.api.params import Limit, Pagination, SearchQuery, Username
 from app.schemas.accounts import AccountListResponse, PaginatedAccountsResponse
 from app.schemas.tweets import PaginatedTweetsResponse
 from app.services.accounts import AccountService
@@ -21,9 +21,10 @@ async def get_predefined_accounts(
 async def search_accounts(
     query: SearchQuery,
     page: Pagination,
+    limit: Limit = None,
     service: AccountService = Depends(get_account_service),
 ) -> PaginatedAccountsResponse:
-    result = await service.search_accounts(query, page)
+    result = await service.search_accounts(query, page, limit=limit)
     return PaginatedAccountsResponse(
         accounts=result.items,
         has_next_page=result.has_next_page,
@@ -36,11 +37,15 @@ async def search_accounts(
 async def get_account_posts(
     username: Username,
     page: Pagination,
+    limit: Limit = None,
     include_replies: bool = Query(default=True),
     service: AccountService = Depends(get_account_service),
 ) -> PaginatedTweetsResponse:
     result = await service.get_account_posts(
-        username, include_replies=include_replies, page=page
+        username,
+        include_replies=include_replies,
+        page=page,
+        limit=limit,
     )
     return PaginatedTweetsResponse(
         tweets=result.items,
