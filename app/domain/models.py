@@ -54,3 +54,14 @@ class PaginatedResult(BaseModel, Generic[T]):
     items: list[T]
     has_next_page: bool = False
     next_cursor: str = ""
+
+
+class ErrorDTO(BaseModel):
+    source: str
+    error: str
+    status_code: int
+
+
+class BulkResult(BaseModel, Generic[T]):
+    items: list[T]
+    errors: list[ErrorDTO] = []

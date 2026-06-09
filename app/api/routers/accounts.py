@@ -17,10 +17,11 @@ async def get_predefined_accounts(
     service: AccountService = Depends(get_account_service),
 ) -> AccountListResponse:
     started_at = perf_counter()
-    accounts = await service.get_predefined_accounts()
+    result = await service.get_predefined_accounts()
     return AccountListResponse(
-        accounts=accounts,
-        total=len(accounts),
+        accounts=result.items,
+        total=len(result.items),
+        errors=result.errors,
         meta=ResponseMeta(duration_ms=int((perf_counter() - started_at) * 1000)),
     )
 
@@ -31,10 +32,11 @@ async def get_accounts_by_usernames(
     service: AccountService = Depends(get_account_service),
 ) -> AccountListResponse:
     started_at = perf_counter()
-    accounts = await service.get_accounts_by_usernames(usernames)
+    result = await service.get_accounts_by_usernames(usernames)
     return AccountListResponse(
-        accounts=accounts,
-        total=len(accounts),
+        accounts=result.items,
+        total=len(result.items),
+        errors=result.errors,
         meta=ResponseMeta(duration_ms=int((perf_counter() - started_at) * 1000)),
     )
 

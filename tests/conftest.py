@@ -2,6 +2,9 @@ import os
 
 # Must be set BEFORE any app module is imported (Settings() is created at module level)
 os.environ.setdefault("TWITTER_API_KEY", "test_key_for_tests")
+# Disable real rate limiting in tests so the suite stays fast.
+os.environ.setdefault("RATE_LIMIT_MAX_RATE", "100000")
+os.environ.setdefault("RATE_LIMIT_TIME_PERIOD", "1")
 
 from unittest.mock import AsyncMock  # noqa: E402
 

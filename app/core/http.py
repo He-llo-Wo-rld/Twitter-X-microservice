@@ -1,5 +1,8 @@
+import asyncio
+
 import httpx
 import structlog
+from aiolimiter import AsyncLimiter
 from tenacity import (
     RetryCallState,
     retry,
@@ -19,6 +22,19 @@ _RETRYABLE = (
     httpx.TimeoutException,
     httpx.NetworkError,
 )
+
+_limiters: dict[asyncio.AbstractEventLoop, AsyncLimiter] = {}
+
+
+def _get_rate_limiter() -> AsyncLimiter:
+    loop = asyncio.get_running_loop()
+    limiter = _limiters.get(loop)
+    if limiter is None:
+        limiter = AsyncLimiter(
+            settings.rate_limit_max_rate, settings.rate_limit_time_period
+        )
+        _limiters[loop] = limiter
+    return limiter
 
 
 def _wait_strategy(retry_state: RetryCallState) -> float:
@@ -45,8 +61,9 @@ class HttpClient:
         reraise=True,
     )
     async def get(self, path: str, params: dict | None = None) -> dict:
-        logger.debug("http.request", path=path, params=params)
-        response = await self._client.get(path, params=params)
+        async with _get_rate_limiter():
+            logger.debug("http.request", path=path, params=params)
+            response = await self._client.get(path, params=params)
         logger.debug("http.response", path=path, status_code=response.status_code)
         self._raise_for_status(response, path)
         return response.json()  # type: ignore[no-any-return]

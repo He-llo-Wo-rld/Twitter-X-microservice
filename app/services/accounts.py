@@ -1,5 +1,5 @@
 from app.core.config import settings
-from app.domain.models import Account, Page, PaginatedResult, Tweet
+from app.domain.models import Account, BulkResult, Page, PaginatedResult, Tweet
 from app.domain.ports import SocialDataProvider
 
 
@@ -8,12 +8,14 @@ class AccountService:
     def __init__(self, provider: SocialDataProvider) -> None:
         self._provider = provider
 
-    async def get_predefined_accounts(self) -> list[Account]:
+    async def get_predefined_accounts(self) -> BulkResult[Account]:
         return await self._provider.get_accounts_by_usernames(
             settings.get_predefined_usernames()
         )
 
-    async def get_accounts_by_usernames(self, usernames: list[str]) -> list[Account]:
+    async def get_accounts_by_usernames(
+        self, usernames: list[str]
+    ) -> BulkResult[Account]:
         return await self._provider.get_accounts_by_usernames(usernames)
 
     async def search_accounts(

@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     http_retry_min_wait: float = 1.0
     http_retry_max_wait: float = 10.0
 
+    # Free plan allows 1 request per 5 seconds.
+    rate_limit_max_rate: float = 1.0
+    rate_limit_time_period: float = 5.0
+
     log_level: str = "INFO"
     debug: bool = False
 

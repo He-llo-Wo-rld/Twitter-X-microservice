@@ -2,6 +2,7 @@ import httpx
 import pytest
 import respx
 
+from app.core.exceptions import ProviderError
 from app.domain.models import Page, TweetSearchFilters
 from app.providers.twitterapi_io.provider import TwitterApiIoProvider
 
@@ -24,13 +25,14 @@ async def test_get_accounts_by_usernames(provider):
             json={"data": {"id": "123", "userName": "elonmusk", "name": "Elon Musk"}},
         )
     )
-    accounts = await provider.get_accounts_by_usernames(["elonmusk"])
-    assert len(accounts) == 1
-    assert accounts[0].username == "elonmusk"
+    result = await provider.get_accounts_by_usernames(["elonmusk"])
+    assert len(result.items) == 1
+    assert result.items[0].username == "elonmusk"
+    assert result.errors == []
 
 
 @respx.mock
-async def test_get_accounts_skips_failed_usernames(provider):
+async def test_get_accounts_returns_failed_as_errors(provider):
     call_count = 0
 
     def side_effect(request):
@@ -43,10 +45,46 @@ async def test_get_accounts_skips_failed_usernames(provider):
         return httpx.Response(500)
 
     respx.get(f"{BASE}/twitter/user/info").mock(side_effect=side_effect)
-    # Two usernames, second fails → should return only the first
-    accounts = await provider.get_accounts_by_usernames(["user1", "user2"])
-    assert len(accounts) == 1
-    assert accounts[0].username == "user1"
+    # Two usernames, second fails → first returned normally, second as ErrorDTO
+    result = await provider.get_accounts_by_usernames(["user1", "user2"])
+    assert len(result.items) == 1
+    assert result.items[0].username == "user1"
+    assert len(result.errors) == 1
+    assert result.errors[0].source == "user2"
+    assert result.errors[0].status_code == 500
+
+
+@respx.mock
+async def test_get_accounts_partial_not_found(provider):
+    call_count = 0
+
+    def side_effect(request):
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return httpx.Response(
+                200, json={"data": {"id": "1", "userName": "alive", "name": "A"}}
+            )
+        return httpx.Response(200, json={"data": {}})
+
+    respx.get(f"{BASE}/twitter/user/info").mock(side_effect=side_effect)
+    # one account returns, another not found → partial result, no raise
+    result = await provider.get_accounts_by_usernames(["alive", "ghost"])
+    assert len(result.items) == 1
+    assert result.items[0].username == "alive"
+    assert len(result.errors) == 1
+    assert result.errors[0].source == "ghost"
+    assert result.errors[0].status_code == 404
+
+
+@respx.mock
+async def test_get_accounts_all_failed_raises(provider):
+    respx.get(f"{BASE}/twitter/user/info").mock(
+        return_value=httpx.Response(200, json={"data": {}})
+    )
+    # every username fails → ProviderError instead of empty result
+    with pytest.raises(ProviderError):
+        await provider.get_accounts_by_usernames(["ghost"])
 
 
 # ── pagination ─────────────────────────────────────────────────────────────────

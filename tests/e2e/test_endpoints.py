@@ -1,15 +1,22 @@
-from unittest.mock import AsyncMock
-
-import pytest
-from fastapi.testclient import TestClient
-
-from app.domain.models import Account, Page, PaginatedResult, Tweet, TweetSearchFilters
+from app.domain.models import (
+    Account,
+    BulkResult,
+    ErrorDTO,
+    Page,
+    PaginatedResult,
+    Tweet,
+    TweetSearchFilters,
+)
 
 # helpers
 
 
 def _account(**kw) -> Account:
     return Account(**{"id": "1", "username": "testuser", "name": "Test", **kw})
+
+
+def _bulk(items, errors=None) -> BulkResult:
+    return BulkResult(items=items, errors=errors or [])
 
 
 def _tweet(**kw) -> Tweet:
@@ -37,7 +44,7 @@ def test_health(client):
 
 def test_get_predefined_accounts(client):
     c, mock = client
-    mock.get_accounts_by_usernames.return_value = [_account(username="elonmusk")]
+    mock.get_accounts_by_usernames.return_value = _bulk([_account(username="elonmusk")])
     r = c.get("/accounts/predefined")
     assert r.status_code == 200
     data = r.json()
@@ -48,13 +55,28 @@ def test_get_predefined_accounts(client):
 
 def test_get_accounts_by_usernames(client):
     c, mock = client
-    mock.get_accounts_by_usernames.return_value = [_account(username="elonmusk")]
+    mock.get_accounts_by_usernames.return_value = _bulk([_account(username="elonmusk")])
     r = c.get("/accounts?usernames=elonmusk")
     assert r.status_code == 200
     data = r.json()
     assert data["total"] == 1
     assert data["accounts"][0]["username"] == "elonmusk"
     assert "duration_ms" in data["meta"]
+
+
+def test_get_accounts_partial_with_errors(client):
+    c, mock = client
+    mock.get_accounts_by_usernames.return_value = _bulk(
+        [_account(username="elonmusk")],
+        [ErrorDTO(source="ghost", error="Account not found", status_code=404)],
+    )
+    r = c.get("/accounts?usernames=elonmusk,ghost")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["total"] == 1
+    assert len(data["errors"]) == 1
+    assert data["errors"][0]["source"] == "ghost"
+    assert data["errors"][0]["status_code"] == 404
 
 
 # ── /accounts/search ──────────────────────────────────────────────────────────
