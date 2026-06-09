@@ -27,8 +27,8 @@ def test_map_account_missing_optional_fields():
     raw = {"id": "1", "userName": "test", "name": "Test"}
     account = map_account(raw)
     assert account.description is None
-    assert account.followers == 0
-    assert account.following == 0
+    assert account.followers is None
+    assert account.following is None
     assert account.is_verified is False
 
 
@@ -41,8 +41,8 @@ def test_map_account_null_numeric_fields():
         "following": None,
     }
     account = map_account(raw)
-    assert account.followers == 0
-    assert account.following == 0
+    assert account.followers is None
+    assert account.following is None
 
 
 def test_map_account_search_schema():

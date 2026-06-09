@@ -25,9 +25,9 @@ class Account(BaseModel):
     username: str
     name: str
     description: str | None = None
-    followers: int = 0
-    following: int = 0
-    tweet_count: int = 0
+    followers: int | None = None
+    following: int | None = None
+    tweet_count: int | None = None
     is_verified: bool = False
     profile_picture: str | None = None
     created_at: str | None = None
@@ -39,11 +39,11 @@ class Tweet(BaseModel):
     author_username: str
     author_id: str
     created_at: str | None = None
-    retweet_count: int = 0
-    reply_count: int = 0
-    like_count: int = 0
-    quote_count: int = 0
-    view_count: int = 0
+    retweet_count: int | None = None
+    reply_count: int | None = None
+    like_count: int | None = None
+    quote_count: int | None = None
+    view_count: int | None = None
     is_reply: bool = False
     in_reply_to_id: str | None = None
     conversation_id: str | None = None
