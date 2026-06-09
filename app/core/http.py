@@ -1,3 +1,5 @@
+import asyncio
+
 import httpx
 import structlog
 from aiolimiter import AsyncLimiter
@@ -21,6 +23,19 @@ _RETRYABLE = (
     httpx.NetworkError,
 )
 
+_limiters: dict[asyncio.AbstractEventLoop, AsyncLimiter] = {}
+
+
+def _get_rate_limiter() -> AsyncLimiter:
+    loop = asyncio.get_running_loop()
+    limiter = _limiters.get(loop)
+    if limiter is None:
+        limiter = AsyncLimiter(
+            settings.rate_limit_max_rate, settings.rate_limit_time_period
+        )
+        _limiters[loop] = limiter
+    return limiter
+
 
 def _wait_strategy(retry_state: RetryCallState) -> float:
     exc = retry_state.outcome.exception() if retry_state.outcome else None
@@ -38,9 +53,6 @@ class HttpClient:
             headers={"X-API-Key": api_key},
             timeout=settings.http_timeout,
         )
-        self._limiter = AsyncLimiter(
-            settings.rate_limit_max_rate, settings.rate_limit_time_period
-        )
 
     @retry(
         retry=retry_if_exception_type(_RETRYABLE),
@@ -49,7 +61,7 @@ class HttpClient:
         reraise=True,
     )
     async def get(self, path: str, params: dict | None = None) -> dict:
-        async with self._limiter:
+        async with _get_rate_limiter():
             logger.debug("http.request", path=path, params=params)
             response = await self._client.get(path, params=params)
         logger.debug("http.response", path=path, status_code=response.status_code)
