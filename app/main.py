@@ -17,7 +17,12 @@ logger = structlog.get_logger(__name__)
 async def lifespan(app: FastAPI):
     setup_logging(settings.log_level)
     logger.info("startup", provider=settings.provider)
-    provider = create_provider(settings.provider, settings.twitter_api_key)
+    origin = settings.twitter_compat_origin
+    provider = create_provider(
+        settings.provider,
+        settings.twitter_compat_key.strip() if origin else settings.twitter_api_key,
+        base_url=str(origin) if origin else None,
+    )
     app.state.provider = provider
     yield
     close = getattr(provider, "aclose", None)
