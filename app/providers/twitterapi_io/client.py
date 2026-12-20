@@ -4,8 +4,8 @@ from app.core.http import HttpClient
 class TwitterApiIoClient:
     BASE_URL = "https://api.twitterapi.io"
 
-    def __init__(self, api_key: str) -> None:
-        self._http = HttpClient(api_key=api_key, base_url=self.BASE_URL)
+    def __init__(self, api_key: str, *, base_url: str | None = None) -> None:
+        self._http = HttpClient(api_key=api_key, base_url=base_url or self.BASE_URL)
 
     async def get_user_info(self, username: str) -> dict:
         return await self._http.get("/twitter/user/info", params={"userName": username})

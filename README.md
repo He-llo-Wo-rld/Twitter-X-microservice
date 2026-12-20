@@ -1,7 +1,7 @@
 # Twitter/X Microservice
 
 A FastAPI microservice for collecting account and post data from Twitter/X through the
-[**TwitterAPI.io**](https://twitterapi.io) API.
+TwitterAPI.io-compatible read API.
 
 **Architecture: Ports & Adapters.** The business logic in `services/` talks to the outside
 world exclusively through the `SocialDataProvider` abstraction (the _port_). To plug in a new
@@ -13,7 +13,7 @@ no service code changes required.
 ## Requirements
 
 - Python 3.14+
-- A TwitterAPI.io API key ([sign up here](https://twitterapi.io))
+- An API key for a compatible HTTPS service. TwitterAPI.io has shut down (HTTP 410).
 - Optional: Docker + Docker Compose
 
 ---
@@ -21,10 +21,11 @@ no service code changes required.
 ## Quick start
 
 ```bash
-# 1. Get an API key from https://twitterapi.io and configure the environment
+# 1. Configure a trusted compatible origin and a key issued by that service
 cp .env.example .env
 # then edit .env and set:
-#   TWITTER_API_KEY=<your key>
+#   TWITTER_COMPAT_ORIGIN=https://read.example
+#   TWITTER_COMPAT_KEY=<matching key>
 
 # 2. Install dependencies (using uv)
 pip install uv
@@ -122,11 +123,20 @@ curl "http://localhost:8000/tweets/1846987139428634858/replies?cursor=NEXT_CURSO
 
 ## Configuration
 
+The example origin is optional. Keep `PROVIDER=twitterapi_io` for this wire format.
+Set both compatibility variables or neither. Removing both restores the original
+host and key selection. Start fresh without a cursor from another host.
+Calls may be billed per result before local limits are applied. Use one page
+when checking an integration. On Blipbird, use `include_replies=false` for
+original posts. The true value selects replies instead of a combined timeline.
+
 All settings are read from environment variables (see `.env.example`):
 
 | Variable               | Default                    | Description                                |
 | ---------------------- | -------------------------- | ------------------------------------------ |
-| `TWITTER_API_KEY`      | —                          | **Required.** TwitterAPI.io API key.       |
+| `TWITTER_COMPAT_ORIGIN` | — | Optional HTTPS origin without a path. |
+| `TWITTER_COMPAT_KEY` | — | Required with the compatible origin. |
+| `TWITTER_API_KEY` | — | Legacy key for the retired default host only. |
 | `PROVIDER`             | `twitterapi_io`            | Active data provider.                      |
 | `PREDEFINED_USERNAMES` | `elonmusk,realDonaldTrump` | Accounts served by `/accounts/predefined`. |
 | `LOG_LEVEL`            | `INFO`                     | Logging level.                             |

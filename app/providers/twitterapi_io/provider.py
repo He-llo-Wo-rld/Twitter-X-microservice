@@ -24,8 +24,8 @@ T = TypeVar("T")
 
 
 class TwitterApiIoProvider(SocialDataProvider):
-    def __init__(self, api_key: str) -> None:
-        self._client = TwitterApiIoClient(api_key)
+    def __init__(self, api_key: str, *, base_url: str | None = None) -> None:
+        self._client = TwitterApiIoClient(api_key, base_url=base_url)
 
     async def _paginate(
         self,

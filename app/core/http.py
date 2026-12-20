@@ -12,7 +12,7 @@ from tenacity import (
 )
 
 from app.core.config import settings
-from app.core.exceptions import RateLimitError, UpstreamError
+from app.core.exceptions import ProviderError, RateLimitError, UpstreamError
 
 logger = structlog.get_logger(__name__)
 
@@ -70,6 +70,8 @@ class HttpClient:
 
     @staticmethod
     def _raise_for_status(response: httpx.Response, path: str) -> None:
+        if response.status_code == 410:
+            raise ProviderError("Upstream endpoint retired (HTTP 410). Check the provider settings.")
         if response.status_code == 429:
             retry_after = int(response.headers.get("Retry-After", "5"))
             logger.warning("rate_limit", path=path, retry_after=retry_after)
